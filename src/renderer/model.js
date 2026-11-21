@@ -12,10 +12,6 @@ export class Model {
 		}));
 	}
 
-	get materialNames() {
-		return this.#parts.map(part => part.material.name);
-	}
-
 	draw(program) {
 		for (const part of this.#parts) {
 			part.material.apply(program);

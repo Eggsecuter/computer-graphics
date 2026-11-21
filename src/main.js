@@ -45,6 +45,26 @@ function resizeCanvas(canvas) {
 	}
 }
 
+// counts the frames rendered and shows the average frame rate every half second
+function createFpsCounter() {
+	const label = document.getElementById('fps');
+	const interval = 500;
+
+	let frames = 0;
+	let start = performance.now();
+
+	return time => {
+		frames++;
+
+		if (time - start >= interval) {
+			label.textContent = `${Math.round(frames * 1000 / (time - start))} fps`;
+
+			frames = 0;
+			start = time;
+		}
+	};
+}
+
 function createModelSelection(entries, onSelect) {
 	const navigation = document.getElementById('models');
 
@@ -71,7 +91,6 @@ function createModelSelection(entries, onSelect) {
 
 async function main() {
 	const canvas = document.getElementById('canvas');
-	const materialLabel = document.getElementById('material');
 	const gl = canvas.getContext('webgl2');
 
 	if (!gl) {
@@ -111,7 +130,6 @@ async function main() {
 		// a different model may have been selected while this one was loading
 		if (selectedIndex == index) {
 			currentModel = model;
-			materialLabel.textContent = model.materialNames.join(', ');
 		}
 	};
 
@@ -123,7 +141,10 @@ async function main() {
 	gl.enable(gl.CULL_FACE);
 	gl.clearColor(0.07, 0.07, 0.09, 1);
 
-	const render = () => {
+	const countFrame = createFpsCounter();
+
+	const render = time => {
+		countFrame(time);
 		resizeCanvas(canvas);
 		gl.viewport(0, 0, canvas.width, canvas.height);
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);

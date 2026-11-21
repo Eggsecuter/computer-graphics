@@ -42,12 +42,13 @@ canvas:active {
 	background: #3a2418;
 }
 
-#material {
+#fps {
 	position: fixed;
-	top: 56px;
-	left: 16px;
+	top: 16px;
+	right: 16px;
 	opacity: 0.6;
 	font-size: 14px;
+	font-variant-numeric: tabular-nums;
 }
 
 #hint {
