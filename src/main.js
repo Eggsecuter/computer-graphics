@@ -1,0 +1,156 @@
+import { OrbitControls } from './controls/orbit-controls.js';
+import { fit } from './geometry/geometry.js';
+import { loadObj } from './geometry/obj.js';
+import { identity, perspective } from './math.js';
+import { Model } from './renderer/model.js';
+import { ShaderProgram } from './renderer/shader-program.js';
+
+// models in assets/models are listed in models.json, their materials come from the mtl files next to them
+const modelsUrl = new URL('../assets/models/models.json', import.meta.url);
+
+// in view space, so the lights move with the camera: a warm key light from the top left and a cool fill light from the right
+const lights = [
+	{ direction: [-1, 1, 1], color: [1.0, 0.92, 0.8] },
+	{ direction: [1, -0.2, 0.3], color: [0.18, 0.25, 0.4] }
+];
+
+const ambientLight = [0.04, 0.04, 0.05];
+
+async function loadModelList() {
+	const response = await fetch(modelsUrl);
+
+	if (!response.ok) {
+		throw new Error(`could not load ${modelsUrl}: ${response.status}`);
+	}
+
+	return response.json();
+}
+
+async function loadModel(gl, file) {
+	const parts = await loadObj(new URL(file, modelsUrl));
+
+	// models come in all sizes, scale them so they all fill the view the same way
+	fit(parts.map(part => part.geometry), 1.1);
+
+	return new Model(gl, parts);
+}
+
+function resizeCanvas(canvas) {
+	const width = Math.round(canvas.clientWidth * devicePixelRatio);
+	const height = Math.round(canvas.clientHeight * devicePixelRatio);
+
+	if (canvas.width != width || canvas.height != height) {
+		canvas.width = width;
+		canvas.height = height;
+	}
+}
+
+function createModelSelection(entries, onSelect) {
+	const navigation = document.getElementById('models');
+
+	const buttons = entries.map((entry, index) => {
+		const button = document.createElement('button');
+		button.textContent = `${index + 1} ${entry.name}`;
+		button.addEventListener('click', () => onSelect(index));
+
+		navigation.append(button);
+
+		return button;
+	});
+
+	addEventListener('keydown', event => {
+		const index = Number(event.key) - 1;
+
+		if (index >= 0 && index < entries.length) {
+			onSelect(index);
+		}
+	});
+
+	return selectedIndex => buttons.forEach((button, index) => button.setAttribute('aria-pressed', index == selectedIndex));
+}
+
+async function main() {
+	const canvas = document.getElementById('canvas');
+	const materialLabel = document.getElementById('material');
+	const gl = canvas.getContext('webgl2');
+
+	if (!gl) {
+		throw new Error('WebGL2 is not supported by this browser');
+	}
+
+	const [program, entries] = await Promise.all([
+		ShaderProgram.load(
+			gl,
+			new URL('./shaders/vertex.glsl', import.meta.url),
+			new URL('./shaders/fragment.glsl', import.meta.url)
+		),
+		loadModelList()
+	]);
+
+	if (!entries.length) {
+		throw new Error(`no models listed in ${modelsUrl}`);
+	}
+
+	const controls = new OrbitControls(canvas);
+
+	// models are only loaded when they are first selected and kept afterwards
+	const models = new Map();
+	let currentModel = null;
+	let selectedIndex = null;
+
+	const selectModel = async index => {
+		selectedIndex = index;
+		markSelected(index);
+
+		if (!models.has(index)) {
+			models.set(index, loadModel(gl, entries[index].file));
+		}
+
+		const model = await models.get(index);
+
+		// a different model may have been selected while this one was loading
+		if (selectedIndex == index) {
+			currentModel = model;
+			materialLabel.textContent = model.materialNames.join(', ');
+		}
+	};
+
+	const markSelected = createModelSelection(entries, index => selectModel(index).catch(showError));
+
+	await selectModel(0);
+
+	gl.enable(gl.DEPTH_TEST);
+	gl.enable(gl.CULL_FACE);
+	gl.clearColor(0.07, 0.07, 0.09, 1);
+
+	const render = () => {
+		resizeCanvas(canvas);
+		gl.viewport(0, 0, canvas.width, canvas.height);
+		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+		program.use();
+		program.setMatrix4('uProjection', perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 100));
+		program.setMatrix4('uView', controls.viewMatrix);
+		program.setMatrix4('uModel', identity());
+
+		program.setVector3('uLightDirections', lights.flatMap(light => light.direction));
+		program.setVector3('uLightColors', lights.flatMap(light => light.color));
+		program.setVector3('uAmbientLight', ambientLight);
+
+		currentModel?.draw(program);
+
+		requestAnimationFrame(render);
+	};
+
+	requestAnimationFrame(render);
+}
+
+function showError(error) {
+	console.error(error);
+
+	const message = document.getElementById('error');
+	message.textContent = error.message;
+	message.hidden = false;
+}
+
+main().catch(showError);
