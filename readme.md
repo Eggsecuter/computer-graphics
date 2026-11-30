@@ -17,7 +17,7 @@ npm start
 - `src/renderer/mesh.js` — uploads a geometry to the GPU and draws it (independent of the shader program)
 - `src/renderer/material.js`, `src/renderer/texture.js` — material uniforms and (cached) textures
 - `src/renderer/model.js` — a list of parts with their own geometry and material
-- `src/controls/orbit-controls.js` — drag to rotate, scroll to zoom
+- `src/controls/orbit-controls.js` — fixed camera angle, scroll to zoom
 - `src/geometry/` — geometry container and OBJ loader
 - `src/materials/mtl.js` — MTL loader
 - `src/shaders/vertex.glsl`, `src/shaders/fragment.glsl` — Blinn-Phong shading with two lights, textures and emission

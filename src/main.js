@@ -1,7 +1,7 @@
 import { OrbitControls } from './controls/orbit-controls.js';
 import { fit } from './geometry/geometry.js';
 import { loadObj } from './geometry/obj.js';
-import { identity, perspective } from './math.js';
+import { perspective, rotationY } from './math.js';
 import { Model } from './renderer/model.js';
 import { ShaderProgram } from './renderer/shader-program.js';
 
@@ -15,6 +15,9 @@ const lights = [
 ];
 
 const ambientLight = [0.04, 0.04, 0.05];
+
+// the model turns counter clockwise around the vertical axis (y) when seen from above, in radians per second
+const rotationSpeed = 0.3;
 
 async function loadModelList() {
 	const response = await fetch(modelsUrl);
@@ -152,7 +155,7 @@ async function main() {
 		program.use();
 		program.setMatrix4('uProjection', perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 100));
 		program.setMatrix4('uView', controls.viewMatrix);
-		program.setMatrix4('uModel', identity());
+		program.setMatrix4('uModel', rotationY(time / 1000 * rotationSpeed));
 
 		program.setVector3('uLightDirections', lights.flatMap(light => light.direction));
 		program.setVector3('uLightColors', lights.flatMap(light => light.color));
