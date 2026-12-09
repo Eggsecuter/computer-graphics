@@ -39,7 +39,7 @@ export async function loadGlb(url) {
 	}
 }
 
-// reads the default scene with all node transforms applied
+// reads the default scene with all node transforms applied, returns its parts and the attribution of the file
 // geometry: positions, normals, texcoords (TEXCOORD_0) and indices; material: albedo (with alpha) and emissive color and texture, alpha mode, double sidedness
 export function parseGlb(buffer) {
 	const { json, binary } = readChunks(buffer);
@@ -86,7 +86,7 @@ export function parseGlb(buffer) {
 		visit(node, identity());
 	}
 
-	return parts;
+	return { parts, attribution: readAttribution(json.asset) };
 }
 
 function readChunks(buffer) {
@@ -122,6 +122,30 @@ function readChunks(buffer) {
 	}
 
 	return { json, binary };
+}
+
+// sketchfab stores credits in asset.extras as 'name (url)' strings, other exporters may only set asset.copyright
+// returns null when the file has no credits
+function readAttribution(asset = {}) {
+	const extras = asset.extras ?? {};
+
+	if (!extras.title && !extras.author && !extras.license && !asset.copyright) {
+		return null;
+	}
+
+	return {
+		title: extras.title ?? null,
+		source: extras.source ?? null,
+		author: extras.author ? splitLink(extras.author) : asset.copyright ? { text: asset.copyright, url: null } : null,
+		license: extras.license ? splitLink(extras.license) : null
+	};
+}
+
+// 'Zackary (https://sketchfab.com/Zackary)' becomes { text: 'Zackary', url: 'https://sketchfab.com/Zackary' }
+function splitLink(value) {
+	const match = String(value).match(/^(.*?)\s*\((https?:\/\/[^)\s]+)\)$/);
+
+	return match ? { text: match[1], url: match[2] } : { text: String(value), url: null };
 }
 
 // the node's transform is either a matrix or translation, rotation (quaternion) and scale

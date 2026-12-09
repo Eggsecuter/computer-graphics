@@ -41,6 +41,8 @@ Read from the file:
 | emissive texture | `emissiveTexture`, embedded in the `.glb` |
 | albedo texture | `baseColorTexture`, or `diffuseTexture` of `KHR_materials_pbrSpecularGlossiness`, embedded in the `.glb` |
 
+The credits in `asset.extras` (`title`, `author`, `source`, `license`, as written by Sketchfab) or `asset.copyright` are shown in the bottom right corner. Models under a CC BY license must be credited, so keep these fields when re-exporting.
+
 Everything else (metallic/roughness, normal maps, animations, skins) is ignored for now. Compressed geometry (Draco, meshopt), sparse accessors and external buffers or images are not supported.
 
 ## Shaders

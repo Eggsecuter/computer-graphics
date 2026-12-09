@@ -30,12 +30,54 @@ async function loadModelList() {
 }
 
 async function loadModel(gl, file) {
-	const parts = await loadGlb(new URL(file, modelsUrl));
+	const { parts, attribution } = await loadGlb(new URL(file, modelsUrl));
 
 	// models come in all sizes, scale them so they all fill the view the same way
 	fit(parts.map(part => part.geometry), 1.1);
 
-	return new Model(gl, parts);
+	return { model: new Model(gl, parts), attribution };
+}
+
+// shows 'title by author, license' with links, the models are licensed under CC BY which requires crediting them
+// the values come from the model file, so they are only ever set as text and only http(s) urls become links
+function showAttribution(attribution) {
+	const element = document.getElementById('attribution');
+	element.replaceChildren();
+	element.hidden = !attribution;
+
+	if (!attribution) {
+		return;
+	}
+
+	const link = (text, url) => {
+		if (!url || !/^https?:\/\//.test(url)) {
+			return text;
+		}
+
+		const anchor = document.createElement('a');
+		anchor.textContent = text;
+		anchor.href = url;
+		anchor.target = '_blank';
+		anchor.rel = 'noopener noreferrer';
+
+		return anchor;
+	};
+
+	const parts = [];
+
+	if (attribution.title) {
+		parts.push(`"`, link(attribution.title, attribution.source), `"`);
+	}
+
+	if (attribution.author) {
+		parts.push(parts.length ? ' by ' : 'by ', link(attribution.author.text, attribution.author.url));
+	}
+
+	if (attribution.license) {
+		parts.push(parts.length ? ', ' : '', link(attribution.license.text, attribution.license.url));
+	}
+
+	element.append(...parts);
 }
 
 function resizeCanvas(canvas) {
@@ -128,11 +170,12 @@ async function main() {
 			models.set(index, loadModel(gl, entries[index].file));
 		}
 
-		const model = await models.get(index);
+		const { model, attribution } = await models.get(index);
 
 		// a different model may have been selected while this one was loading
 		if (selectedIndex == index) {
 			currentModel = model;
+			showAttribution(attribution);
 		}
 	};
 
