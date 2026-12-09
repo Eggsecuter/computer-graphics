@@ -1,0 +1,5 @@
+[
+	{ "name": "Drone", "file": "drone.glb" },
+	{ "name": "Car", "file": "car.glb" },
+	{ "name": "Blimp", "file": "blimp.glb" }
+]

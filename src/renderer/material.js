@@ -3,7 +3,7 @@ import { loadTexture, whiteTexture } from './texture.js';
 // texture unit the diffuse map is bound to
 const diffuseMapUnit = 0;
 
-// gpu side of a material description (see src/materials/mtl.js)
+// gpu side of a material description (see src/geometry/glb.js)
 export class Material {
 	#gl;
 	#diffuseMap;
@@ -23,7 +23,7 @@ export class Material {
 		this.specular = specular;
 		this.emissive = emissive;
 
-		// pow(x, 0) is undefined in glsl, mtl files may contain Ns 0
+		// pow(x, 0) is undefined in glsl
 		this.shininess = Math.max(shininess, 1);
 
 		this.#diffuseMap = diffuseMap ? loadTexture(gl, diffuseMap) : whiteTexture(gl);

@@ -1,12 +1,12 @@
 import { OrbitControls } from './controls/orbit-controls.js';
 import { fit } from './geometry/geometry.js';
-import { loadObj } from './geometry/obj.js';
+import { loadGlb } from './geometry/glb.js';
 import { perspective, rotationY } from './math.js';
 import { Model } from './renderer/model.js';
 import { ShaderProgram } from './renderer/shader-program.js';
 
-// models in assets/models are listed in models.json, their materials come from the mtl files next to them
-const modelsUrl = new URL('../assets/models/models.json', import.meta.url);
+// glb models in the models folder are listed in models.json
+const modelsUrl = new URL('../models/models.json', import.meta.url);
 
 // in view space, so the lights move with the camera: a warm key light from the top left and a cool fill light from the right
 const lights = [
@@ -30,7 +30,7 @@ async function loadModelList() {
 }
 
 async function loadModel(gl, file) {
-	const parts = await loadObj(new URL(file, modelsUrl));
+	const parts = await loadGlb(new URL(file, modelsUrl));
 
 	// models come in all sizes, scale them so they all fill the view the same way
 	fit(parts.map(part => part.geometry), 1.1);
