@@ -36,11 +36,12 @@ Read from the file:
 | geometry | `POSITION`, `NORMAL` (flat shaded when missing), `TEXCOORD_0` and indices of triangle primitives |
 | albedo color | `baseColorFactor`, or `diffuseFactor` of `KHR_materials_pbrSpecularGlossiness` |
 | double sided | `doubleSided`, disables culling for the material |
+| transparency | alpha of the albedo color and texture, `alphaMode` (`OPAQUE`, `MASK` with `alphaCutoff`, `BLEND`) |
 | emissive color | `emissiveFactor`, multiplied with `emissiveStrength` of `KHR_materials_emissive_strength` |
 | emissive texture | `emissiveTexture`, embedded in the `.glb` |
 | albedo texture | `baseColorTexture`, or `diffuseTexture` of `KHR_materials_pbrSpecularGlossiness`, embedded in the `.glb` |
 
-Everything else (metallic/roughness, normal maps, transparency, animations, skins) is ignored for now. Compressed geometry (Draco, meshopt), sparse accessors and external buffers or images are not supported.
+Everything else (metallic/roughness, normal maps, animations, skins) is ignored for now. Compressed geometry (Draco, meshopt), sparse accessors and external buffers or images are not supported.
 
 ## Shaders
 Shaders need `layout(location = 0) in vec3 aPosition`, `layout(location = 1) in vec3 aNormal` and `layout(location = 2) in vec2 aTexcoord`, so every mesh works with every shader program.

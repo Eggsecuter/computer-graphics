@@ -40,7 +40,7 @@ export async function loadGlb(url) {
 }
 
 // reads the default scene with all node transforms applied
-// geometry: positions, normals, texcoords (TEXCOORD_0) and indices; material: albedo and emissive color and texture, double sidedness
+// geometry: positions, normals, texcoords (TEXCOORD_0) and indices; material: albedo (with alpha) and emissive color and texture, alpha mode, double sidedness
 export function parseGlb(buffer) {
 	const { json, binary } = readChunks(buffer);
 
@@ -211,6 +211,11 @@ class Gltf {
 				diffuseMap: this.#materialTexture(texture, name, 'albedo'),
 				emissive,
 				emissiveMap: this.#materialTexture(material.emissiveTexture, name, 'emissive'),
+
+				// the alpha of the albedo color and texture is ignored (OPAQUE), cuts holes (MASK) or blends with what's behind (BLEND)
+				opacity: color[3] ?? 1,
+				alphaMode: material.alphaMode ?? 'OPAQUE',
+				alphaCutoff: material.alphaCutoff ?? 0.5,
 
 				// thin surfaces like panels or leaves are only modeled once and have to be visible from both sides
 				doubleSided: material.doubleSided ?? false

@@ -3,11 +3,19 @@ precision highp float;
 
 #define LIGHT_COUNT 2
 
+// must match the alpha modes in src/renderer/material.js
+#define ALPHA_OPAQUE 0
+#define ALPHA_MASK 1
+#define ALPHA_BLEND 2
+
 struct Material {
 	vec3 diffuse;
 	vec3 specular;
 	vec3 emissive;
 	float shininess;
+	float opacity;
+	int alphaMode;
+	float alphaCutoff;
 	sampler2D diffuseMap;
 	sampler2D emissiveMap;
 };
@@ -33,6 +41,11 @@ void main() {
 	// the texture is stored as srgb, so sampling it already returns linear colors
 	vec4 texel = texture(uMaterial.diffuseMap, vTexcoord);
 	vec3 albedo = uMaterial.diffuse * texel.rgb;
+	float alpha = uMaterial.opacity * texel.a;
+
+	if (uMaterial.alphaMode == ALPHA_MASK && alpha < uMaterial.alphaCutoff) {
+		discard;
+	}
 
 	vec3 diffuse = uAmbientLight * albedo;
 	vec3 specular = vec3(0.0);
@@ -56,5 +69,5 @@ void main() {
 	vec3 color = diffuse + specular + emissive;
 
 	// lighting happens in linear space, the screen expects srgb
-	fragColor = vec4(pow(color, vec3(1.0 / 2.2)), 1.0);
+	fragColor = vec4(pow(color, vec3(1.0 / 2.2)), uMaterial.alphaMode == ALPHA_BLEND ? alpha : 1.0);
 }
