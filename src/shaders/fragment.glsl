@@ -25,7 +25,8 @@ uniform vec3 uAmbientLight;
 out vec4 fragColor;
 
 void main() {
-	vec3 normal = normalize(vNormal);
+	// back faces are only drawn for double sided materials, their normal points away from the camera and is flipped to light them like front faces
+	vec3 normal = normalize(gl_FrontFacing ? vNormal : -vNormal);
 	vec3 eye = normalize(-vPosition);
 
 	// the texture is stored as srgb, so sampling it already returns linear colors

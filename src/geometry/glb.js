@@ -40,7 +40,7 @@ export async function loadGlb(url) {
 }
 
 // reads the default scene with all node transforms applied
-// geometry: positions, normals, texcoords (TEXCOORD_0) and indices; material: albedo color and texture
+// geometry: positions, normals, texcoords (TEXCOORD_0) and indices; material: albedo color and texture, double sidedness
 export function parseGlb(buffer) {
 	const { json, binary } = readChunks(buffer);
 
@@ -189,7 +189,7 @@ class Gltf {
 	// the albedo comes from the base color (metallic roughness) or the diffuse color (specular glossiness extension)
 	material(index) {
 		if (index == null) {
-			return { name: 'default' };
+			return { name: 'default', doubleSided: false };
 		}
 
 		if (!this.#materials.has(index)) {
@@ -206,7 +206,10 @@ class Gltf {
 			this.#materials.set(index, {
 				name: material.name ?? `material ${index}`,
 				diffuse: color.slice(0, 3),
-				diffuseMap: texture ? this.#textureImage(texture.index) : null
+				diffuseMap: texture ? this.#textureImage(texture.index) : null,
+
+				// thin surfaces like panels or leaves are only modelled once and have to be visible from both sides
+				doubleSided: material.doubleSided ?? false
 			});
 		}
 

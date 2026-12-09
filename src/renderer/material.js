@@ -14,7 +14,8 @@ export class Material {
 		specular = [0.5, 0.5, 0.5],
 		emissive = [0, 0, 0],
 		shininess = 32,
-		diffuseMap = null
+		diffuseMap = null,
+		doubleSided = false
 	} = {}) {
 		this.#gl = gl;
 
@@ -22,6 +23,7 @@ export class Material {
 		this.diffuse = diffuse;
 		this.specular = specular;
 		this.emissive = emissive;
+		this.doubleSided = doubleSided;
 
 		// pow(x, 0) is undefined in glsl
 		this.shininess = Math.max(shininess, 1);
@@ -31,6 +33,13 @@ export class Material {
 
 	apply(program) {
 		const gl = this.#gl;
+
+		// back faces of single sided materials are hidden by the rest of the model, culling them saves work
+		if (this.doubleSided) {
+			gl.disable(gl.CULL_FACE);
+		} else {
+			gl.enable(gl.CULL_FACE);
+		}
 
 		program.setVector3('uMaterial.diffuse', this.diffuse);
 		program.setVector3('uMaterial.specular', this.specular);

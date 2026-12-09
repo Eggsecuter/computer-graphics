@@ -27,7 +27,7 @@ npm start
 2. Put the `.glb` into `models/`
 3. Add it to `models/models.json`: `{ "name": "Chair", "file": "chair.glb" }`
 
-Models are centered and scaled to the same size. Back faces are culled, so faces must point outwards. The default scene is loaded with all node transforms applied, every primitive becomes its own part with its own material.
+Models are centered and scaled to the same size. Back faces are culled, so faces must point outwards, except for materials marked as `doubleSided` (Blender: uncheck *Backface Culling* in the material settings), which are drawn from both sides. The default scene is loaded with all node transforms applied, every primitive becomes its own part with its own material.
 
 Read from the file:
 
@@ -35,6 +35,7 @@ Read from the file:
 | --- | --- |
 | geometry | `POSITION`, `NORMAL` (flat shaded when missing), `TEXCOORD_0` and indices of triangle primitives |
 | albedo color | `baseColorFactor`, or `diffuseFactor` of `KHR_materials_pbrSpecularGlossiness` |
+| double sided | `doubleSided`, disables culling for the material |
 | albedo texture | `baseColorTexture`, or `diffuseTexture` of `KHR_materials_pbrSpecularGlossiness`, embedded in the `.glb` |
 
 Everything else (metallic/roughness, normal maps, emission, transparency, animations, skins) is ignored for now. Compressed geometry (Draco, meshopt), sparse accessors and external buffers or images are not supported.
