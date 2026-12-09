@@ -1,12 +1,14 @@
 import { loadTexture, whiteTexture } from './texture.js';
 
-// texture unit the diffuse map is bound to
+// texture units the maps are bound to
 const diffuseMapUnit = 0;
+const emissiveMapUnit = 1;
 
 // gpu side of a material description (see src/geometry/glb.js)
 export class Material {
 	#gl;
 	#diffuseMap;
+	#emissiveMap;
 
 	constructor(gl, {
 		name = 'default',
@@ -15,6 +17,7 @@ export class Material {
 		emissive = [0, 0, 0],
 		shininess = 32,
 		diffuseMap = null,
+		emissiveMap = null,
 		doubleSided = false
 	} = {}) {
 		this.#gl = gl;
@@ -29,6 +32,7 @@ export class Material {
 		this.shininess = Math.max(shininess, 1);
 
 		this.#diffuseMap = diffuseMap ? loadTexture(gl, diffuseMap) : whiteTexture(gl);
+		this.#emissiveMap = emissiveMap ? loadTexture(gl, emissiveMap) : whiteTexture(gl);
 	}
 
 	apply(program) {
@@ -49,5 +53,9 @@ export class Material {
 		gl.activeTexture(gl.TEXTURE0 + diffuseMapUnit);
 		gl.bindTexture(gl.TEXTURE_2D, this.#diffuseMap);
 		program.setInt('uMaterial.diffuseMap', diffuseMapUnit);
+
+		gl.activeTexture(gl.TEXTURE0 + emissiveMapUnit);
+		gl.bindTexture(gl.TEXTURE_2D, this.#emissiveMap);
+		program.setInt('uMaterial.emissiveMap', emissiveMapUnit);
 	}
 }

@@ -9,6 +9,7 @@ struct Material {
 	vec3 emissive;
 	float shininess;
 	sampler2D diffuseMap;
+	sampler2D emissiveMap;
 };
 
 in vec3 vPosition;
@@ -49,7 +50,10 @@ void main() {
 		}
 	}
 
-	vec3 color = diffuse + specular + uMaterial.emissive;
+	// glows without light, the emissive map is stored as srgb like the diffuse map
+	vec3 emissive = uMaterial.emissive * texture(uMaterial.emissiveMap, vTexcoord).rgb;
+
+	vec3 color = diffuse + specular + emissive;
 
 	// lighting happens in linear space, the screen expects srgb
 	fragColor = vec4(pow(color, vec3(1.0 / 2.2)), 1.0);

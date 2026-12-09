@@ -40,7 +40,7 @@ export async function loadGlb(url) {
 }
 
 // reads the default scene with all node transforms applied
-// geometry: positions, normals, texcoords (TEXCOORD_0) and indices; material: albedo color and texture, double sidedness
+// geometry: positions, normals, texcoords (TEXCOORD_0) and indices; material: albedo and emissive color and texture, double sidedness
 export function parseGlb(buffer) {
 	const { json, binary } = readChunks(buffer);
 
@@ -187,6 +187,7 @@ class Gltf {
 	}
 
 	// the albedo comes from the base color (metallic roughness) or the diffuse color (specular glossiness extension)
+	// the emissive color is scaled by KHR_materials_emissive_strength, which allows values above 1
 	material(index) {
 		if (index == null) {
 			return { name: 'default', doubleSided: false };
@@ -196,24 +197,40 @@ class Gltf {
 			const material = this.#json.materials[index];
 			const specularGlossiness = material.extensions?.KHR_materials_pbrSpecularGlossiness;
 
+			const name = material.name ?? `material ${index}`;
+
 			const color = specularGlossiness?.diffuseFactor ?? material.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1];
 			const texture = specularGlossiness ? specularGlossiness.diffuseTexture : material.pbrMetallicRoughness?.baseColorTexture;
 
-			if (texture && (texture.texCoord ?? 0) != 0) {
-				console.warn(`material ${material.name ?? index} uses TEXCOORD_${texture.texCoord} for its albedo texture, only TEXCOORD_0 is supported`);
-			}
+			const emissiveStrength = material.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1;
+			const emissive = (material.emissiveFactor ?? [0, 0, 0]).map(value => value * emissiveStrength);
 
 			this.#materials.set(index, {
-				name: material.name ?? `material ${index}`,
+				name,
 				diffuse: color.slice(0, 3),
-				diffuseMap: texture ? this.#textureImage(texture.index) : null,
+				diffuseMap: this.#materialTexture(texture, name, 'albedo'),
+				emissive,
+				emissiveMap: this.#materialTexture(material.emissiveTexture, name, 'emissive'),
 
-				// thin surfaces like panels or leaves are only modelled once and have to be visible from both sides
+				// thin surfaces like panels or leaves are only modeled once and have to be visible from both sides
 				doubleSided: material.doubleSided ?? false
 			});
 		}
 
 		return this.#materials.get(index);
+	}
+
+	// texture info as stored in a material, null when the material has no such texture
+	#materialTexture(texture, materialName, purpose) {
+		if (!texture) {
+			return null;
+		}
+
+		if ((texture.texCoord ?? 0) != 0) {
+			console.warn(`material ${materialName} uses TEXCOORD_${texture.texCoord} for its ${purpose} texture, only TEXCOORD_0 is supported`);
+		}
+
+		return this.#textureImage(texture.index);
 	}
 
 	// images are returned as blobs, the same image is the same blob so its texture is only created once
