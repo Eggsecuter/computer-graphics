@@ -3,6 +3,7 @@ import { fit } from './geometry/geometry.js';
 import { loadGlb } from './geometry/glb.js';
 import { multiply, perspective, rotationY } from './math.js';
 import { Model } from './renderer/model.js';
+import { RenderTarget } from './renderer/render-target.js';
 import { ShaderProgram } from './renderer/shader-program.js';
 
 // glb models in the models folder are listed in models.json
@@ -136,7 +137,7 @@ function createModelSelection(entries, onSelect) {
 
 async function main() {
 	const canvas = document.getElementById('canvas');
-	const gl = canvas.getContext('webgl2');
+	const gl = canvas.getContext('webgl2', { antialias: false });
 
 	if (!gl) {
 		throw new Error('WebGL2 is not supported by this browser');
@@ -188,11 +189,15 @@ async function main() {
 	gl.clearColor(0.07, 0.07, 0.09, 1);
 
 	const countFrame = createFpsCounter();
+	const sceneTarget = new RenderTarget(gl, { depth: true });
 
 	const render = time => {
 		countFrame(time);
 		resizeCanvas(canvas);
-		gl.viewport(0, 0, canvas.width, canvas.height);
+		sceneTarget.resize(canvas.width, canvas.height);
+
+		// the scene goes into the texture instead of the canvas
+		sceneTarget.bind();
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
 		program.use();
@@ -206,6 +211,15 @@ async function main() {
 		program.setVector3('uAmbientLight', ambientLight);
 
 		currentModel?.draw(program, multiply(controls.viewMatrix, modelMatrix));
+
+		// copy the texture onto the canvas
+		gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sceneTarget.framebuffer);
+		gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+		gl.blitFramebuffer(
+			0, 0, sceneTarget.width, sceneTarget.height,
+			0, 0, canvas.width, canvas.height,
+			gl.COLOR_BUFFER_BIT, gl.NEAREST
+		);
 
 		requestAnimationFrame(render);
 	};
