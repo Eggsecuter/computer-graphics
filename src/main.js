@@ -4,6 +4,7 @@ import { loadGlb } from './geometry/glb.js';
 import { multiply, perspective, rotationY } from './math.js';
 import { InvertEffect } from './post/effects/invert.js';
 import { PixelateEffect } from './post/effects/pixelate.js';
+import { PosterizeEffect } from './post/effects/posterize.js';
 import { PostProcessor } from './post/post-processor.js';
 import { Model } from './renderer/model.js';
 import { ShaderProgram } from './renderer/shader-program.js';
@@ -30,7 +31,8 @@ const rotationSpeed = 0.3;
 // applied in this order, each one can be toggled
 const effects = [
 	new InvertEffect(),
-	new PixelateEffect()
+	new PixelateEffect(),
+	new PosterizeEffect()
 ];
 
 async function loadModelList() {
