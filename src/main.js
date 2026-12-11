@@ -7,7 +7,11 @@ import { PixelateEffect } from './post/effects/pixelate.js';
 import { PostProcessor } from './post/post-processor.js';
 import { Model } from './renderer/model.js';
 import { ShaderProgram } from './renderer/shader-program.js';
+import { showAttribution } from './ui/attribution.js';
 import { createEffectsPanel } from './ui/effects-panel.js';
+import { showError } from './ui/error.js';
+import { createFpsCounter } from './ui/fps-counter.js';
+import { createModelSelection } from './ui/model-selection.js';
 
 // glb models in the models folder are listed in models.json
 const modelsUrl = new URL('../models/models.json', import.meta.url);
@@ -48,48 +52,6 @@ async function loadModel(gl, file) {
 	return { model: new Model(gl, parts), attribution };
 }
 
-// shows 'title by author, license' with links, the models are licensed under CC BY which requires crediting them
-// the values come from the model file, so they are only ever set as text and only http(s) urls become links
-function showAttribution(attribution) {
-	const element = document.getElementById('attribution');
-	element.replaceChildren();
-	element.hidden = !attribution;
-
-	if (!attribution) {
-		return;
-	}
-
-	const link = (text, url) => {
-		if (!url || !/^https?:\/\//.test(url)) {
-			return text;
-		}
-
-		const anchor = document.createElement('a');
-		anchor.textContent = text;
-		anchor.href = url;
-		anchor.target = '_blank';
-		anchor.rel = 'noopener noreferrer';
-
-		return anchor;
-	};
-
-	const parts = [];
-
-	if (attribution.title) {
-		parts.push(`"`, link(attribution.title, attribution.source), `"`);
-	}
-
-	if (attribution.author) {
-		parts.push(parts.length ? ' by ' : 'by ', link(attribution.author.text, attribution.author.url));
-	}
-
-	if (attribution.license) {
-		parts.push(parts.length ? ', ' : '', link(attribution.license.text, attribution.license.url));
-	}
-
-	element.append(...parts);
-}
-
 function resizeCanvas(canvas) {
 	const width = Math.round(canvas.clientWidth * devicePixelRatio);
 	const height = Math.round(canvas.clientHeight * devicePixelRatio);
@@ -98,50 +60,6 @@ function resizeCanvas(canvas) {
 		canvas.width = width;
 		canvas.height = height;
 	}
-}
-
-// counts the frames rendered and shows the average frame rate every half second
-function createFpsCounter() {
-	const label = document.getElementById('fps');
-	const interval = 500;
-
-	let frames = 0;
-	let start = performance.now();
-
-	return time => {
-		frames++;
-
-		if (time - start >= interval) {
-			label.textContent = `${Math.round(frames * 1000 / (time - start))} fps`;
-
-			frames = 0;
-			start = time;
-		}
-	};
-}
-
-function createModelSelection(entries, onSelect) {
-	const navigation = document.getElementById('models');
-
-	const buttons = entries.map((entry, index) => {
-		const button = document.createElement('button');
-		button.textContent = `${index + 1} ${entry.name}`;
-		button.addEventListener('click', () => onSelect(index));
-
-		navigation.append(button);
-
-		return button;
-	});
-
-	addEventListener('keydown', event => {
-		const index = Number(event.key) - 1;
-
-		if (index >= 0 && index < entries.length) {
-			onSelect(index);
-		}
-	});
-
-	return selectedIndex => buttons.forEach((button, index) => button.setAttribute('aria-pressed', index == selectedIndex));
 }
 
 async function main() {
@@ -188,15 +106,15 @@ async function main() {
 		// a different model may have been selected while this one was loading
 		if (selectedIndex == index) {
 			currentModel = model;
-			showAttribution(attribution);
+			showAttribution(document.getElementById('attribution'), attribution);
 		}
 	};
 
-	const markSelected = createModelSelection(entries, index => selectModel(index).catch(showError));
+	const markSelected = createModelSelection(document.getElementById('models'), entries, index => selectModel(index).catch(showError));
 
 	await selectModel(0);
 
-	const countFrame = createFpsCounter();
+	const countFrame = createFpsCounter(document.getElementById('fps'));
 
 	gl.clearColor(0.07, 0.07, 0.09, 1);
 
@@ -229,14 +147,6 @@ async function main() {
 	};
 
 	requestAnimationFrame(render);
-}
-
-function showError(error) {
-	console.error(error);
-
-	const message = document.getElementById('error');
-	message.textContent = error.message;
-	message.hidden = false;
 }
 
 main().catch(showError);
