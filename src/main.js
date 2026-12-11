@@ -143,11 +143,16 @@ async function main() {
 		throw new Error('WebGL2 is not supported by this browser');
 	}
 
-	const [program, entries] = await Promise.all([
+	const [program, invertProgram, entries] = await Promise.all([
 		ShaderProgram.load(
 			gl,
 			new URL('./shaders/vertex.glsl', import.meta.url),
 			new URL('./shaders/fragment.glsl', import.meta.url)
+		),
+		ShaderProgram.load(
+			gl,
+			new URL('./shaders/post/fullscreen.vert.glsl', import.meta.url),
+			new URL('./shaders/post/invert.frag.glsl', import.meta.url)
 		),
 		loadModelList()
 	]);
@@ -184,12 +189,11 @@ async function main() {
 
 	await selectModel(0);
 
-	gl.enable(gl.DEPTH_TEST);
-	gl.enable(gl.CULL_FACE);
-	gl.clearColor(0.07, 0.07, 0.09, 1);
-
-	const countFrame = createFpsCounter();
 	const sceneTarget = new RenderTarget(gl, { depth: true });
+	const emptyVertexArray = gl.createVertexArray();
+	const countFrame = createFpsCounter();
+
+	gl.clearColor(0.07, 0.07, 0.09, 1);
 
 	const render = time => {
 		countFrame(time);
@@ -198,6 +202,8 @@ async function main() {
 
 		// the scene goes into the texture instead of the canvas
 		sceneTarget.bind();
+		gl.enable(gl.DEPTH_TEST);
+		gl.enable(gl.CULL_FACE);
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
 		program.use();
@@ -212,14 +218,23 @@ async function main() {
 
 		currentModel?.draw(program, multiply(controls.viewMatrix, modelMatrix));
 
-		// copy the texture onto the canvas
-		gl.bindFramebuffer(gl.READ_FRAMEBUFFER, sceneTarget.framebuffer);
-		gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-		gl.blitFramebuffer(
-			0, 0, sceneTarget.width, sceneTarget.height,
-			0, 0, canvas.width, canvas.height,
-			gl.COLOR_BUFFER_BIT, gl.NEAREST
-		);
+		// post pass. the fullscreen triangle reads the scene texture and writes to canvas
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		gl.viewport(0, 0, canvas.width, canvas.height);
+
+		// a single triangle covering the screen, nothing to sort or hide
+		gl.disable(gl.DEPTH_TEST);
+		gl.disable(gl.CULL_FACE);
+
+		invertProgram.use();
+
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, sceneTarget.texture);
+		invertProgram.setInt('uInput', 0);
+
+		gl.bindVertexArray(emptyVertexArray);
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
+		gl.bindVertexArray(null);
 
 		requestAnimationFrame(render);
 	};
