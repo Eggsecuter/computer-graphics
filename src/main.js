@@ -2,7 +2,8 @@ import { OrbitControls } from './controls/orbit-controls.js';
 import { fit } from './geometry/geometry.js';
 import { loadGlb } from './geometry/glb.js';
 import { multiply, perspective, rotationY } from './math.js';
-import { Effect } from './post/effect.js';
+import { InvertEffect } from './post/effects/invert.js';
+import { PixelateEffect } from './post/effects/pixelate.js';
 import { PostProcessor } from './post/post-processor.js';
 import { Model } from './renderer/model.js';
 import { ShaderProgram } from './renderer/shader-program.js';
@@ -21,17 +22,11 @@ const ambientLight = [0.04, 0.04, 0.05];
 // the model turns counter clockwise around the vertical axis (y) when seen from above, in radians per second
 const rotationSpeed = 0.3;
 
-// three identical inverts to test the chain, two in a row cancel out
-const invert = name => new Effect({
-	name,
-	fragment: new URL('./shaders/post/invert.frag.glsl', import.meta.url),
-	parameters: {
-		uAmount: { label: 'Amount', value: 1, min: 0, max: 1, step: 0.01 }
-	}
-});
-
 // applied in this order, each one can be toggled
-const effects = [invert('Invert 1'), invert('Invert 2'), invert('Invert 3')];
+const effects = [
+	new PixelateEffect(),
+	new InvertEffect({ enabled: false })
+];
 
 async function loadModelList() {
 	const response = await fetch(modelsUrl);
