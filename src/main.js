@@ -7,6 +7,7 @@ import { PixelateEffect } from './post/effects/pixelate.js';
 import { PostProcessor } from './post/post-processor.js';
 import { Model } from './renderer/model.js';
 import { ShaderProgram } from './renderer/shader-program.js';
+import { createEffectsPanel } from './ui/effects-panel.js';
 
 // glb models in the models folder are listed in models.json
 const modelsUrl = new URL('../models/models.json', import.meta.url);
@@ -24,8 +25,8 @@ const rotationSpeed = 0.3;
 
 // applied in this order, each one can be toggled
 const effects = [
-	new PixelateEffect(),
-	new InvertEffect({ enabled: false })
+	new InvertEffect(),
+	new PixelateEffect()
 ];
 
 async function loadModelList() {
@@ -161,8 +162,7 @@ async function main() {
 		loadModelList()
 	]);
 
-	// temporary, to try toggling effects from the console until there is a ui
-	window.effects = effects;
+	createEffectsPanel(document.getElementById('effects'), effects);
 
 	if (!entries.length) {
 		throw new Error(`no models listed in ${modelsUrl}`);

@@ -7,7 +7,7 @@ export class Effect {
 	// uniform name → { label, value, min, max, step }, min/max/step are for the ui
 	parameters;
 
-	constructor({ name, fragment, enabled = true, parameters = {} }) {
+	constructor({ name, fragment, enabled = false, parameters = {} }) {
 		this.name = name;
 		this.fragment = fragment;
 		this.enabled = enabled;

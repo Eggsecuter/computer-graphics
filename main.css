@@ -79,3 +79,67 @@ canvas {
 	color: #f66;
 	white-space: pre-wrap;
 }
+
+#effects {
+	position: fixed;
+	top: 44px;
+	right: 16px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: 240px;
+	max-height: calc(100% - 100px);
+	overflow-y: auto;
+	font-size: 14px;
+}
+
+#effects fieldset {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0;
+	padding: 8px 12px 10px;
+	border: 1px solid #444;
+	border-radius: 6px;
+	background: #1e1e26;
+}
+
+#effects fieldset:not(:disabled) {
+	border-color: #d9733a;
+}
+
+#effects legend {
+	padding: 0 4px;
+}
+
+#effects legend label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+}
+
+#effects input {
+	accent-color: #d9733a;
+}
+
+#effects .parameter {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 2px 8px;
+}
+
+#effects .parameter input {
+	grid-column: 1 / -1;
+	grid-row: 2;
+	margin: 0;
+}
+
+#effects .parameter output {
+	font-variant-numeric: tabular-nums;
+	opacity: 0.8;
+}
+
+#effects fieldset:disabled .parameter {
+	opacity: 0.4;
+}
