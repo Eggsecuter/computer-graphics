@@ -66,6 +66,10 @@ export class ShaderProgram {
 		this.#gl.uniform1f(this.#location(name), value);
 	}
 
+	setVector2(name, value) {
+		this.#gl.uniform2fv(this.#location(name), value);
+	}
+
 	// also takes a flat array to set a vec3[] uniform
 	setVector3(name, value) {
 		this.#gl.uniform3fv(this.#location(name), value);

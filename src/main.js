@@ -2,8 +2,9 @@ import { OrbitControls } from './controls/orbit-controls.js';
 import { fit } from './geometry/geometry.js';
 import { loadGlb } from './geometry/glb.js';
 import { multiply, perspective, rotationY } from './math.js';
+import { Effect } from './post/effect.js';
+import { PostProcessor } from './post/post-processor.js';
 import { Model } from './renderer/model.js';
-import { RenderTarget } from './renderer/render-target.js';
 import { ShaderProgram } from './renderer/shader-program.js';
 
 // glb models in the models folder are listed in models.json
@@ -19,6 +20,18 @@ const ambientLight = [0.04, 0.04, 0.05];
 
 // the model turns counter clockwise around the vertical axis (y) when seen from above, in radians per second
 const rotationSpeed = 0.3;
+
+// three identical inverts to test the chain, two in a row cancel out
+const invert = name => new Effect({
+	name,
+	fragment: new URL('./shaders/post/invert.frag.glsl', import.meta.url),
+	parameters: {
+		uAmount: { label: 'Amount', value: 1, min: 0, max: 1, step: 0.01 }
+	}
+});
+
+// applied in this order, each one can be toggled
+const effects = [invert('Invert 1'), invert('Invert 2'), invert('Invert 3')];
 
 async function loadModelList() {
 	const response = await fetch(modelsUrl);
@@ -143,19 +156,18 @@ async function main() {
 		throw new Error('WebGL2 is not supported by this browser');
 	}
 
-	const [program, invertProgram, entries] = await Promise.all([
+	const [program, postProcessor, entries] = await Promise.all([
 		ShaderProgram.load(
 			gl,
 			new URL('./shaders/vertex.glsl', import.meta.url),
 			new URL('./shaders/fragment.glsl', import.meta.url)
 		),
-		ShaderProgram.load(
-			gl,
-			new URL('./shaders/post/fullscreen.vert.glsl', import.meta.url),
-			new URL('./shaders/post/invert.frag.glsl', import.meta.url)
-		),
+		PostProcessor.load(gl, effects),
 		loadModelList()
 	]);
+
+	// temporary, to try toggling effects from the console until there is a ui
+	window.effects = effects;
 
 	if (!entries.length) {
 		throw new Error(`no models listed in ${modelsUrl}`);
@@ -189,8 +201,6 @@ async function main() {
 
 	await selectModel(0);
 
-	const sceneTarget = new RenderTarget(gl, { depth: true });
-	const emptyVertexArray = gl.createVertexArray();
 	const countFrame = createFpsCounter();
 
 	gl.clearColor(0.07, 0.07, 0.09, 1);
@@ -198,10 +208,10 @@ async function main() {
 	const render = time => {
 		countFrame(time);
 		resizeCanvas(canvas);
-		sceneTarget.resize(canvas.width, canvas.height);
+		postProcessor.resize(canvas.width, canvas.height);
 
-		// the scene goes into the texture instead of the canvas
-		sceneTarget.bind();
+		// the scene is the input of the first effect
+		postProcessor.beginScene();
 		gl.enable(gl.DEPTH_TEST);
 		gl.enable(gl.CULL_FACE);
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -218,23 +228,7 @@ async function main() {
 
 		currentModel?.draw(program, multiply(controls.viewMatrix, modelMatrix));
 
-		// post pass. the fullscreen triangle reads the scene texture and writes to canvas
-		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-		gl.viewport(0, 0, canvas.width, canvas.height);
-
-		// a single triangle covering the screen, nothing to sort or hide
-		gl.disable(gl.DEPTH_TEST);
-		gl.disable(gl.CULL_FACE);
-
-		invertProgram.use();
-
-		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D, sceneTarget.texture);
-		invertProgram.setInt('uInput', 0);
-
-		gl.bindVertexArray(emptyVertexArray);
-		gl.drawArrays(gl.TRIANGLES, 0, 3);
-		gl.bindVertexArray(null);
+		postProcessor.render({ time });
 
 		requestAnimationFrame(render);
 	};
