@@ -31,10 +31,10 @@ const rotationSpeed = 0.3;
 
 // applied in this order, each one can be toggled
 const effects = [
-	new BloomEffect(),
 	new InvertEffect(),
 	new PixelateEffect(),
-	new PosterizeEffect()
+	new PosterizeEffect(),
+	new BloomEffect()
 ];
 
 async function loadModelList() {
