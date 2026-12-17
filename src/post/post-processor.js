@@ -4,6 +4,7 @@ import { ToneMapping } from './tone-mapping.js';
 
 export class PostProcessor {
 	#gl;
+	#scene;
 	#targets;
 	#canvas;
 	#vertexArray;
@@ -33,12 +34,15 @@ export class PostProcessor {
 			linear: true
 		});
 
-		// two targets per kind of color, the effects alternate between them: one is read while the other is written
-		// the scene is drawn into the first linear one, it's the only one that needs depth
 		const format = linearFormat(gl);
 
+		// the scene with its depth and normals, which effects can read, it's never written by an effect,
+		// otherwise its depth and normals would no longer match the image, and an effect reading them while writing into it isn't allowed
+		this.#scene = new RenderTarget(gl, { depth: true, normals: true, format });
+
+		// two targets per kind of color, the effects alternate between them: one is read while the other is written
 		this.#targets = {
-			linear: [new RenderTarget(gl, { depth: true, format }), new RenderTarget(gl, { format })],
+			linear: [new RenderTarget(gl, { format }), new RenderTarget(gl, { format })],
 			display: [new RenderTarget(gl), new RenderTarget(gl)]
 		};
 
@@ -49,7 +53,7 @@ export class PostProcessor {
 	}
 
 	resize(width, height) {
-		for (const target of [...this.#targets.linear, ...this.#targets.display]) {
+		for (const target of [this.#scene, ...this.#targets.linear, ...this.#targets.display]) {
 			target.resize(width, height);
 		}
 
@@ -58,14 +62,17 @@ export class PostProcessor {
 
 	// everything drawn afterwards is the input of the first effect, in linear colors
 	beginScene() {
-		this.#targets.linear[0].bind();
+		this.#scene.bind();
 	}
 
 	// runs every enabled effect in order, the last step draws to the canvas
+	// the context is passed on to the effects, together with the scene's depth and normals
 	render(context = {}) {
 		const gl = this.#gl;
 		const steps = this.#steps();
-		let input = this.#targets.linear[0];
+		let input = this.#scene;
+
+		context = { ...context, scene: { depth: this.#scene.depthTexture, normals: this.#scene.normalTexture } };
 
 		// fullscreen triangles, nothing to sort or hide
 		gl.disable(gl.DEPTH_TEST);

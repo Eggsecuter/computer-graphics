@@ -17,14 +17,14 @@ npm start
 - `src/renderer/mesh.js` — uploads a geometry to the GPU and draws it (independent of the shader program)
 - `src/renderer/material.js`, `src/renderer/texture.js` — material uniforms and (cached) textures
 - `src/renderer/model.js` — a list of parts with their own geometry and material
-- `src/renderer/render-target.js` — framebuffer with a color texture (8 bit, sRGB or half float) to draw into, and the canvas as a target
+- `src/renderer/render-target.js` — framebuffer with a color texture (8 bit, sRGB or half float) to draw into, optionally with depth and normal textures, and the canvas as a target
 - `src/controls/orbit-controls.js` — fixed camera angle, scroll to zoom
 - `src/geometry/` — geometry container and GLB loader
-- `src/shaders/vertex.glsl`, `src/shaders/fragment.glsl` — Blinn-Phong shading with two lights, textures and emission, outputs linear (HDR) colors
+- `src/shaders/vertex.glsl`, `src/shaders/fragment.glsl` — Blinn-Phong shading with two lights, textures and emission, outputs linear (HDR) colors and view space normals
 - `src/post/post-processor.js` — runs the enabled effects in order, converts between linear and display colors where needed
 - `src/post/effect.js`, `src/post/fullscreen.js` — effect base class and drawing a fullscreen pass
 - `src/post/tone-mapping.js` — converts linear colors for the screen
-- `src/post/effects/` — the effects (bloom, invert, pixelate, posterize)
+- `src/post/effects/` — the effects (outline, invert, pixelate, posterize, bloom)
 - `src/shaders/post/` — fullscreen vertex shader and the fragment shaders of the effects
 - `src/ui/` — model buttons, effects panel, fps counter, attribution and error message
 - `models/` — GLB models, listed in `models.json`
@@ -60,6 +60,7 @@ The scene is drawn into a texture instead of the canvas, the enabled effects the
 
 | Effect | Colors | Parameters |
 | --- | --- | --- |
+| Outline | display | thickness (css pixels), depth threshold, crease angle, strength |
 | Bloom | linear | threshold, intensity, spread |
 | Invert | display | amount |
 | Pixelate | display | pixel size (css pixels), smoothing (samples per block) |
@@ -76,9 +77,18 @@ Where the kind of color changes, the post processor inserts a conversion: tone m
 ### Bloom
 Bright parts are cut out at half resolution (soft threshold), shrunk over 8 levels, each half the size of the one before, and enlarged again level by level with a tent filter, mixing every level into the one above (spread). The result is added to the image as light. The fixed number of levels makes the glow cover the same part of the image at every resolution.
 
+### Scene depth and normals
+Besides its colors, the scene shader writes the view space normals into a second texture, and the depth is kept in a texture too. Effects get both as `context.scene.depth` and `context.scene.normals`, together with `context.camera` (field of view, near and far plane, to convert the depth back to distances). They always show the scene as drawn, not the result of the effects before. Blended (transparent) parts write neither depth nor normals, so both show what's behind them.
+
+### Outline
+Lines are drawn where the geometry has edges, found in the scene's depth and normals, so colors and textures don't cause lines. Each pixel is compared with its neighbors in opposite pairs (left and right, below and above, both diagonals), thickness pixels away:
+
+- **silhouettes** — the inverse distance changes linearly across a flat surface, even when seen at an angle, so on a surface a pixel's inverse distance is the average of its two neighbors. A pixel nearer than that by more than the depth threshold (relative to its distance) stands in front of what's behind its edge. The line is drawn on that nearer side only, so it doesn't spill onto the background.
+- **creases** — the normals of the pixel and a neighbor differ by more than the crease angle.
+
 ### Adding an effect
 1. Write a fragment shader in `src/shaders/post/`. It gets `in vec2 vUv` from the fullscreen vertex shader, the previous result as `uniform sampler2D uInput` and the output size in pixels as `uniform vec2 uResolution`.
 2. Extend `Effect` in `src/post/effects/`, with the shader and its parameters. Each parameter is a float uniform with a slider (`{ label, value, min, max, step }`, `pixels: true` for sizes in css pixels). Pass `linear: true` if it works on linear colors.
 3. Add it to the `effects` list in `src/main.js`.
 
-Effects that need more than float uniforms override `setUniforms(program, context)`. Effects with several passes (see `bloom.js`) override `load(gl)` to load their programs and `render(gl, input, output, context)` to draw them with `drawFullscreen` from `src/post/fullscreen.js`, using their own render targets in between.
+Effects that need more than float uniforms override `setUniforms(program, context)`, effects that read more textures than the previous result, like the scene's depth, override `inputs(input, context)` (see `outline.js`). Effects with several passes (see `bloom.js`) override `load(gl)` to load their programs and `render(gl, input, output, context)` to draw them with `drawFullscreen` from `src/post/fullscreen.js`, using their own render targets in between.

@@ -4,6 +4,7 @@ import { loadGlb } from './geometry/glb.js';
 import { multiply, perspective, rotationY } from './math.js';
 import { BloomEffect } from './post/effects/bloom.js';
 import { InvertEffect } from './post/effects/invert.js';
+import { OutlineEffect } from './post/effects/outline.js';
 import { PixelateEffect } from './post/effects/pixelate.js';
 import { PosterizeEffect } from './post/effects/posterize.js';
 import { PostProcessor } from './post/post-processor.js';
@@ -26,6 +27,9 @@ const lights = [
 
 const ambientLight = [0.04, 0.04, 0.05];
 
+// vertical field of view in radians, the clipping planes are also needed by effects reading the depth
+const camera = { fieldOfView: Math.PI / 4, near: 0.1, far: 100 };
+
 // the model turns counter clockwise around the vertical axis (y) when seen from above, in radians per second
 const rotationSpeed = 0.3;
 
@@ -34,6 +38,7 @@ const effects = [
 	new InvertEffect(),
 	new PixelateEffect(),
 	new PosterizeEffect(),
+	new OutlineEffect(),
 	new BloomEffect()
 ];
 
@@ -135,7 +140,7 @@ async function main() {
 		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
 		program.use();
-		program.setMatrix4('uProjection', perspective(Math.PI / 4, canvas.width / canvas.height, 0.1, 100));
+		program.setMatrix4('uProjection', perspective(camera.fieldOfView, canvas.width / canvas.height, camera.near, camera.far));
 		program.setMatrix4('uView', controls.viewMatrix);
 		const modelMatrix = rotationY(time / 1000 * rotationSpeed);
 		program.setMatrix4('uModel', modelMatrix);
@@ -146,7 +151,7 @@ async function main() {
 
 		currentModel?.draw(program, multiply(controls.viewMatrix, modelMatrix));
 
-		postProcessor.render({ time });
+		postProcessor.render({ time, camera });
 
 		requestAnimationFrame(render);
 	};

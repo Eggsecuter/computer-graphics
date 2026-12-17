@@ -31,8 +31,15 @@ export class Effect {
 	}
 
 	// input is a RenderTarget, output a RenderTarget or the CanvasTarget, both have the same size
+	// context: what main passes on (time, camera) and the scene's depth and normal textures (scene.depth, scene.normals)
 	render(gl, input, output, context) {
-		drawFullscreen(gl, this.#program, output, { uInput: input }, program => this.setUniforms(program, context));
+		drawFullscreen(gl, this.#program, output, this.inputs(input, context), program => this.setUniforms(program, context));
+	}
+
+	// the textures the shader reads, as sampler uniform name → render target or texture
+	// effects that read more than the previous result, e.g. the scene's depth, override this
+	inputs(input, context) {
+		return { uInput: input };
 	}
 
 	// every parameter is a float uniform by default, effects that need more (other types, derived values) override this
