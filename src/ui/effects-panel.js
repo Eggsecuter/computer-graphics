@@ -1,7 +1,9 @@
 // builds a checkbox per effect and a slider per parameter, the inputs write straight into the effects,
 // which the post processor reads every frame, so nothing else has to be notified
-export function createEffectsPanel(element, effects) {
+// the tone mapping always runs where needed, so it comes last and can't be moved
+export function createEffectsPanel(element, effects, toneMapping) {
 	const fieldsets = new Map(effects.map(effect => [effect, createEffectControls(effect, move)]));
+	const toneMappingFieldset = createEffectControls(toneMapping);
 
 	// the post processor holds the same array, so reordering it in place changes the render order
 	function move(effect, offset) {
@@ -18,7 +20,7 @@ export function createEffectsPanel(element, effects) {
 
 	// re-appending existing nodes moves them, so checkbox and slider state is kept
 	function update() {
-		element.replaceChildren(...effects.map(effect => fieldsets.get(effect)));
+		element.replaceChildren(...effects.map(effect => fieldsets.get(effect)), toneMappingFieldset);
 
 		effects.forEach((effect, index) => {
 			const fieldset = fieldsets.get(effect);
@@ -47,12 +49,16 @@ function createEffectControls(effect, move) {
 	});
 
 	label.append(checkbox, effect.name);
+	legend.append(label);
 
 	// in the legend, so they stay usable while the effect is disabled
-	const up = createMoveButton('up', '↑', `Move ${effect.name} up`, () => move(effect, -1));
-	const down = createMoveButton('down', '↓', `Move ${effect.name} down`, () => move(effect, 1));
+	if (move) {
+		const up = createMoveButton('up', '↑', `Move ${effect.name} up`, () => move(effect, -1));
+		const down = createMoveButton('down', '↓', `Move ${effect.name} down`, () => move(effect, 1));
 
-	legend.append(label, up, down);
+		legend.append(up, down);
+	}
+
 	fieldset.append(legend);
 
 	for (const parameter of Object.values(effect.parameters)) {

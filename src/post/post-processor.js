@@ -1,95 +1,113 @@
-import { RenderTarget } from '../renderer/render-target.js';
-import { ShaderProgram } from '../renderer/shader-program.js';
-
-const vertexUrl = new URL('../shaders/post/fullscreen.vert.glsl', import.meta.url);
+import { CanvasTarget, linearFormat, RenderTarget } from '../renderer/render-target.js';
+import { Effect } from './effect.js';
+import { ToneMapping } from './tone-mapping.js';
 
 export class PostProcessor {
 	#gl;
-	#programs;
 	#targets;
+	#canvas;
 	#vertexArray;
+	#linearize;
 
 	effects;
 
-	// loads the program of every effect, they all share the fullscreen vertex shader
-	static async load(gl, effects) {
-		const programs = await Promise.all(effects.map(effect => ShaderProgram.load(gl, vertexUrl, effect.fragment)));
+	// converts the linear scene for the screen, its settings are shown in the ui
+	toneMapping = new ToneMapping();
 
-		return new PostProcessor(gl, effects, programs);
+	// loads the programs of every effect and of the conversions between linear and display colors
+	static async load(gl, effects) {
+		const postProcessor = new PostProcessor(gl, effects);
+
+		await Promise.all([...effects, postProcessor.toneMapping, postProcessor.#linearize].map(effect => effect.load(gl)));
+
+		return postProcessor;
 	}
 
-	constructor(gl, effects, programs) {
+	constructor(gl, effects) {
 		this.#gl = gl;
 		this.effects = effects;
-		this.#programs = new Map(effects.map((effect, index) => [effect, programs[index]]));
 
-		// the scene is drawn into the first one, then the effects alternate between them:
-		// effect 1 reads 0 and writes 1, effect 2 reads 1 and writes 0, ...
-		// only the scene needs depth, but both need to be the same size
-		this.#targets = [new RenderTarget(gl, { depth: true }), new RenderTarget(gl)];
+		this.#linearize = new Effect({
+			name: 'Linearize',
+			fragment: new URL('../shaders/post/linearize.frag.glsl', import.meta.url),
+			linear: true
+		});
+
+		// two targets per kind of color, the effects alternate between them: one is read while the other is written
+		// the scene is drawn into the first linear one, it's the only one that needs depth
+		const format = linearFormat(gl);
+
+		this.#targets = {
+			linear: [new RenderTarget(gl, { depth: true, format }), new RenderTarget(gl, { format })],
+			display: [new RenderTarget(gl), new RenderTarget(gl)]
+		};
+
+		this.#canvas = new CanvasTarget(gl);
 
 		// the fullscreen triangle has no attributes, but drawing still needs a vertex array bound
 		this.#vertexArray = gl.createVertexArray();
 	}
 
 	resize(width, height) {
-		for (const target of this.#targets) {
+		for (const target of [...this.#targets.linear, ...this.#targets.display]) {
 			target.resize(width, height);
 		}
+
+		this.#canvas.resize(width, height);
 	}
 
-	// everything drawn afterwards is the input of the first effect
+	// everything drawn afterwards is the input of the first effect, in linear colors
 	beginScene() {
-		this.#targets[0].bind();
+		this.#targets.linear[0].bind();
 	}
 
-	// runs every enabled effect in order, the last one draws to the canvas
+	// runs every enabled effect in order, the last step draws to the canvas
 	render(context = {}) {
 		const gl = this.#gl;
-		const effects = this.effects.filter(effect => effect.enabled);
-		let [input, output] = this.#targets;
+		const steps = this.#steps();
+		let input = this.#targets.linear[0];
 
-		// nothing to do, copy the scene to the canvas as is
-		if (!effects.length) {
-			gl.bindFramebuffer(gl.READ_FRAMEBUFFER, input.framebuffer);
-			gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-			gl.blitFramebuffer(0, 0, input.width, input.height, 0, 0, input.width, input.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-
-			return;
-		}
-
-		// a single triangle covering the screen, nothing to sort or hide
+		// fullscreen triangles, nothing to sort or hide
 		gl.disable(gl.DEPTH_TEST);
 		gl.disable(gl.CULL_FACE);
 
 		gl.bindVertexArray(this.#vertexArray);
 
-		// unit 0 explicitly: the materials leave a different unit active after drawing
-		gl.activeTexture(gl.TEXTURE0);
+		steps.forEach((effect, index) => {
+			const output = index == steps.length - 1
+				? this.#canvas
+				: this.#targets[effect.linear ? 'linear' : 'display'].find(target => target != input);
 
-		effects.forEach((effect, index) => {
-			if (index == effects.length - 1) {
-				gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-				gl.viewport(0, 0, input.width, input.height);
-			} else {
-				output.bind();
-			}
-
-			const program = this.#programs.get(effect);
-			program.use();
-
-			gl.bindTexture(gl.TEXTURE_2D, input.texture);
-			program.setInt('uInput', 0);
-			program.setVector2('uResolution', [input.width, input.height]);
-
-			effect.setUniforms(program, context);
-
-			gl.drawArrays(gl.TRIANGLES, 0, 3);
+			effect.render(gl, input, output, context);
 
 			// what was just written is the input of the next effect
-			[input, output] = [output, input];
+			input = output;
 		});
 
 		gl.bindVertexArray(null);
+	}
+
+	// the enabled effects with conversions where the kind of color changes:
+	// tone mapping from linear to display colors, linearize back, and tone mapping at the end, since the screen shows display colors
+	#steps() {
+		const steps = [];
+
+		// the scene is drawn in linear colors
+		let linear = true;
+
+		for (const effect of this.effects.filter(effect => effect.enabled)) {
+			if (effect.linear != linear) {
+				steps.push(linear ? this.toneMapping : this.#linearize);
+			}
+
+			steps.push(effect);
+			linear = effect.linear;
+		}
+
+		if (linear) {
+			steps.push(this.toneMapping);
+		}
+
+		return steps;
 	}
 }

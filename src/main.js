@@ -2,6 +2,7 @@ import { OrbitControls } from './controls/orbit-controls.js';
 import { fit } from './geometry/geometry.js';
 import { loadGlb } from './geometry/glb.js';
 import { multiply, perspective, rotationY } from './math.js';
+import { BloomEffect } from './post/effects/bloom.js';
 import { InvertEffect } from './post/effects/invert.js';
 import { PixelateEffect } from './post/effects/pixelate.js';
 import { PosterizeEffect } from './post/effects/posterize.js';
@@ -30,6 +31,7 @@ const rotationSpeed = 0.3;
 
 // applied in this order, each one can be toggled
 const effects = [
+	new BloomEffect(),
 	new InvertEffect(),
 	new PixelateEffect(),
 	new PosterizeEffect()
@@ -82,7 +84,7 @@ async function main() {
 		loadModelList()
 	]);
 
-	createEffectsPanel(document.getElementById('effects'), effects);
+	createEffectsPanel(document.getElementById('effects'), effects, postProcessor.toneMapping);
 
 	if (!entries.length) {
 		throw new Error(`no models listed in ${modelsUrl}`);
@@ -118,7 +120,8 @@ async function main() {
 
 	const countFrame = createFpsCounter(document.getElementById('fps'));
 
-	gl.clearColor(0.07, 0.07, 0.09, 1);
+	// the scene is linear, the background is given as it appears on screen
+	gl.clearColor(...[0.07, 0.07, 0.09].map(value => value ** 2.2), 1);
 
 	const render = time => {
 		countFrame(time);

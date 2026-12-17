@@ -68,6 +68,6 @@ void main() {
 
 	vec3 color = diffuse + specular + emissive;
 
-	// lighting happens in linear space, the screen expects srgb
-	fragColor = vec4(pow(color, vec3(1.0 / 2.2)), uMaterial.alphaMode == ALPHA_BLEND ? alpha : 1.0);
+	// linear and not clamped, bright lights stay brighter than 1, the post processor converts it for the screen
+	fragColor = vec4(color, uMaterial.alphaMode == ALPHA_BLEND ? alpha : 1.0);
 }
