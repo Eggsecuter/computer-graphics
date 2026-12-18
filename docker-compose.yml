@@ -1,0 +1,11 @@
+services:
+  web:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./index.html:/usr/share/nginx/html/index.html:ro
+      - ./main.css:/usr/share/nginx/html/main.css:ro
+      - ./src:/usr/share/nginx/html/src:ro
+      - ./models:/usr/share/nginx/html/models:ro
