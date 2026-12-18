@@ -31,7 +31,10 @@ uniform vec3 uLightDirections[LIGHT_COUNT];
 uniform vec3 uLightColors[LIGHT_COUNT];
 uniform vec3 uAmbientLight;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
+
+// view space normal mapped from -1..1 to 0..1, for effects like outlines
+layout(location = 1) out vec4 fragNormal;
 
 void main() {
 	// back faces are only drawn for double sided materials, their normal points away from the camera and is flipped to light them like front faces
@@ -68,6 +71,9 @@ void main() {
 
 	vec3 color = diffuse + specular + emissive;
 
-	// lighting happens in linear space, the screen expects srgb
-	fragColor = vec4(pow(color, vec3(1.0 / 2.2)), uMaterial.alphaMode == ALPHA_BLEND ? alpha : 1.0);
+	// linear and not clamped, bright lights stay brighter than 1, the post processor converts it for the screen
+	fragColor = vec4(color, uMaterial.alphaMode == ALPHA_BLEND ? alpha : 1.0);
+
+	// blended parts don't write depth, with alpha 0 the blending also keeps the normal of what's behind, so depth and normals match
+	fragNormal = vec4(normal * 0.5 + 0.5, uMaterial.alphaMode == ALPHA_BLEND ? 0.0 : 1.0);
 }
